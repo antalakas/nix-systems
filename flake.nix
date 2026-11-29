@@ -38,14 +38,6 @@
     # configuration.nix; drop when nixpkgs#545542 lands and a rebuild is ok.
     nixpkgs-ollama.url = "github:NixOS/nixpkgs/549bd84d6279f9852cae6225e372cc67fb91a4c1";
 
-    # tile-ai's own MCP server (services/mcp), run by home/tileai-mcp.nix.
-    # Tracks main; flake.lock holds the commit, so `nix flake update tile-ai`
-    # moves it to the newest main. The repository is private:
-    # whoever evaluates the flake (root, for `sudo nixos-rebuild`) needs a
-    # GitHub token with repo read as `access-tokens = github.com=<token>` in
-    # its nix.conf (docs/tileai-mcp.md).
-    tile-ai.url = "github:TileDB-Inc/tile-ai";
-
     # HP 48-style RPN calculator for the terminal, installed by home/common.nix.
     # Public, so it needs no token; `nix flake update rpn48` takes its newest main.
     rpn48 = {
