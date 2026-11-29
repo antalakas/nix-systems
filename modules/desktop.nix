@@ -63,9 +63,10 @@
   services.dbus.enable = true;
 
   # Chromium-based browsers (Brave) and Electron apps out of the nix store
-  # build their sandbox on unprivileged user namespaces; without this they
-  # either refuse to start or run with the sandbox off.
-  security.unprivilegedUsernsClone = true;
+  # build their sandbox on unprivileged user namespaces. Nothing to set: the
+  # mainline kernel allows them and security.allowUserNamespaces defaults to
+  # true. (security.unprivilegedUsernsClone, which used to sit here, only ever
+  # set a Debian-kernel sysctl and was removed from nixpkgs in late 2026.)
 
   # Deliberately no `config` block: programs.niri already sets
   # xdg.portal.config.niri = [ "gnome" "gtk" ] plus the gnome portal, and

@@ -50,5 +50,5 @@
   services.fstrim.enable = true;
 
   # Without a cap the journal grows until the root subvolume is the problem.
-  services.journald.extraConfig = "SystemMaxUse=2G";
+  services.journald.settings.Journal.SystemMaxUse = "2G";
 }

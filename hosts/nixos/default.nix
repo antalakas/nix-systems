@@ -101,9 +101,9 @@ in
   # the insecure OpenSSL permitted above, so the guard is redundant here.
   nixpkgs.config.problems.handlers.sublimetext4.broken = "warn";
   
-  # Enable user namespaces (required for Flatpak's bubblewrap sandbox and
-  # nix-store Electron apps like 1Password)
-  security.unprivilegedUsernsClone = true;
+  # User namespaces (Flatpak's bubblewrap, nix-store Electron apps like
+  # 1Password) need nothing set: security.allowUserNamespaces defaults to
+  # true. The old security.unprivilegedUsernsClone was removed from nixpkgs.
 
   # List packages installed in system profile. To search, run:
   # $ nix search wget
