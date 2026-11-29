@@ -61,6 +61,26 @@
         "type": "github"
       }
     },
+    "juhradial-mx": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795811716,
+        "narHash": "sha256-3HWiQRE/Wf2jRj2gVv9BABvtMeOinACZ9x2ptNjf2mk=",
+        "owner": "JuhLabs",
+        "repo": "juhradial-mx",
+        "rev": "b6fb1741577863e6ba53135c98224aaafe3df902",
+        "type": "github"
+      },
+      "original": {
+        "owner": "JuhLabs",
+        "repo": "juhradial-mx",
+        "type": "github"
+      }
+    },
     "nix-flatpak": {
       "locked": {
         "lastModified": 1767983141,
@@ -151,6 +171,7 @@
       "inputs": {
         "disko": "disko",
         "home-manager": "home-manager",
+        "juhradial-mx": "juhradial-mx",
         "nix-flatpak": "nix-flatpak",
         "nixpkgs": "nixpkgs",
         "nixpkgs-ollama": "nixpkgs-ollama",

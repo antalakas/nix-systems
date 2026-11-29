@@ -52,6 +52,14 @@
       url = "github:antalakas/rpn48";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Logitech MX Master 3/3S/4 support (gesture button, radial menu,
+    # haptics) for the niri hosts; wired in by modules/juhradial.nix.
+    # Upstream is beta: `nix flake update juhradial-mx` takes its newest master.
+    juhradial-mx = {
+      url = "github:JuhLabs/juhradial-mx";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = { self, nixpkgs, home-manager, nixvim, nix-flatpak, ... }@inputs: {

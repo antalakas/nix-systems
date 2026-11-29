@@ -18,6 +18,7 @@ in
       ./hardware-configuration.nix
       ./niri.nix
       ../../modules/common.nix
+      ../../modules/juhradial.nix
       /mnt/endeavouros/home/andreas/workspace/andreas/tessera/nix/langfuse.nix
     ]
     ++ (if builtins.pathExists ../../wireguard-secrets.nix

@@ -19,6 +19,7 @@
     ./disko.nix
     ../../modules/common.nix
     ../../modules/desktop.nix
+    ../../modules/juhradial.nix
   ]
   # Same bootstrap order as forge and nuc: sops-nix cannot encrypt for this
   # host until it has an SSH host key, which only exists after the first
