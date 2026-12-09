@@ -38,6 +38,14 @@
     # configuration.nix; drop when nixpkgs#545542 lands and a rebuild is ok.
     nixpkgs-ollama.url = "github:NixOS/nixpkgs/549bd84d6279f9852cae6225e372cc67fb91a4c1";
 
+    # llama.cpp for hosts/nixos/llama-cpp.nix, pinned separately for the same
+    # reason: its CUDA build is a long local compile, so it only moves when
+    # asked (`nix flake update nixpkgs-llama`), not on every nixpkgs bump. It
+    # also has to be new enough for the models it serves (Qwen 4 needs
+    # llama.cpp from Dec 3, 2026 or later, upstream PR #33626; nixpkgs'
+    # llama-cpp 1.1.1, build 12977, has it).
+    nixpkgs-llama.url = "github:NixOS/nixpkgs/f13cc2263db2091fb4650f8029eb334455cbde33";
+
     # HP 48-style RPN calculator for the terminal, installed by home/common.nix.
     # Public, so it needs no token; `nix flake update rpn48` takes its newest main.
     rpn48 = {

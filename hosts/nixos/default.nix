@@ -17,6 +17,7 @@ in
     [ # Include the results of the hardware scan.
       ./hardware-configuration.nix
       ./niri.nix
+      ./llama-cpp.nix
       ../../modules/common.nix
       ../../modules/juhradial.nix
       /mnt/endeavouros/home/andreas/workspace/andreas/tessera/nix/langfuse.nix

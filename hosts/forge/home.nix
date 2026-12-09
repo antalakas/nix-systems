@@ -6,7 +6,13 @@
   imports = [
     ../../home/common.nix
     ../../home/ssh-tint.nix
+    ../../home/pi.nix
   ];
+
+  # Pi uses the laptop's llama.cpp server (hosts/nixos/llama-cpp.nix) over the
+  # tailnet instead of running the model here: no GPU, and this box's RAM is
+  # already spoken for (docs/forge-install.md).
+  my.pi.llamaUrl = "http://nixos.taile6c0b.ts.net:8080/v1";
 
   home.stateVersion = "26.11";
 
