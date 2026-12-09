@@ -22,6 +22,32 @@
 
   config.home.packages = [ pkgs.pi-coding-agent ];
 
+  # Instructions Pi loads into every session. Written after Qwen 4 called a
+  # multithreaded C++ program "verified end-to-end" that had a use-after-free,
+  # broke lines across chunk boundaries and kept the wrong top-N entries: its
+  # test input fit in one chunk, it built without sanitizers, and it never
+  # compared output to expected values. Kept short: it is part of every prompt.
+  config.home.file.".pi/agent/AGENTS.md".text = ''
+    # Testing and verification
+
+    Running code once without a crash is not verification. Before saying
+    something works:
+
+    - C and C++: build and run with `-fsanitize=address,undefined` (and
+      `-fsanitize=thread` instead for threaded code) besides `-Wall -Wextra`.
+      Fix every sanitizer report.
+    - Test the edges, not only a typical input: empty input, one item, and
+      inputs big enough to cross every buffer, chunk or batch boundary the
+      code has.
+    - Check results against expected values worked out independently (small
+      inputs where you know the right answer), not just that output appears.
+    - Pointers, references and views (string_view, spans) must not outlive
+      what they point into, especially across threads or buffer reuse.
+
+    When reporting, say exactly what was tested and with which inputs, and
+    what was not. Never write "verified" for code you only ran once.
+  '';
+
   config.home.file.".pi/agent/models.json".text = builtins.toJSON {
     "$schema" = "https://pi.dev/schemas/models.schema.json";
     providers.local-llama = {
