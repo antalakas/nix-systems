@@ -78,8 +78,11 @@ in
       top-k = 20;
       min-p = 0.0;
 
-      # Speculative decoding with the MTP layer built into the quant. Try it
-      # once the base setup works; with the experts in RAM the gain is unproven.
+      # Speculative decoding with the MTP layer built into the quant does not
+      # fit on the 8 GB card with this context: the MTP context's own compute
+      # buffer needed 945 / 420 / 374 MiB at spec-draft-n-ubatch 1024 / 256 /
+      # 128 (mostly context-sized, not batch-sized), against ~760 MiB free
+      # before its KV cache. Worth retrying on a bigger GPU:
       # spec-type = "draft-mtp";
       # spec-draft-n-max = 2;
     };
