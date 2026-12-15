@@ -33,7 +33,7 @@ in {
   services.caddy = {
     enable = true;
     virtualHosts.":80".extraConfig = ''
-      @api_direct path /auth/* /storage/* /projects/linear/* /teams/* /events/* /ask/*
+      @api_direct path /auth/* /storage/* /projects/linear/* /teams/* /events/* /ask/*  /oauth/* /.well-known/oauth-authorization-server* /.well-known/oauth-protected-resource*
       handle @api_direct {
         reverse_proxy 127.0.0.1:8000 {
           flush_interval -1
@@ -41,6 +41,11 @@ in {
       }
       handle_path /api/* {
         reverse_proxy 127.0.0.1:8000 {
+          flush_interval -1
+        }
+      }
+      handle /mcp {
+        reverse_proxy 127.0.0.1:8100 {
           flush_interval -1
         }
       }
