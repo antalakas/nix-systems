@@ -19,9 +19,11 @@
   # Tailscale is brought up by hand once and nothing here references a secret.
   # backup.nix rides along on the same condition: restic's repository password
   # comes from that file, and restic has nothing to do without it.
+  # github-runner.nix likewise: its PAT is a sops secret.
   ++ lib.optionals (builtins.pathExists ../../secrets/forge.yaml) [
     ./secrets.nix
     ./backup.nix
+    ./github-runner.nix
   ];
 
   networking.hostName = "forge";
