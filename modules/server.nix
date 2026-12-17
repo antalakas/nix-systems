@@ -31,6 +31,27 @@
     extraUpFlags = [ "--ssh" ];
   };
 
+  # Wired LAN is DHCP, declared here so it cannot drift. Both boxes once
+  # carried a static 192.168.10.x set by hand with nmcli; when the router was
+  # replaced (new subnet 192.168.178.x) they kept the dead address, lost their
+  # route out, and with it Tailscale — unreachable until fixed from the LAN.
+  # A stable address belongs in a DHCP reservation on the router instead.
+  #
+  # No interface-name, so it matches whichever port is patched. The priority
+  # beats NetworkManager's auto-created "Wired connection N" profiles (0), so
+  # this one is chosen even while those still exist on disk. The profile is
+  # rewritten at every boot and switch, so an nmcli edit to it does not last.
+  networking.networkmanager.ensureProfiles.profiles.lan-dhcp = {
+    connection = {
+      id = "lan-dhcp";
+      type = "ethernet";
+      autoconnect = true;
+      autoconnect-priority = 100;
+    };
+    ipv4.method = "auto";
+    ipv6.method = "auto";
+  };
+
   # Kubernetes-on-Docker is inotify-hungry: every kubelet, controller and
   # file-watching operator takes instances from a per-user pool sized for a
   # desktop. Exhausting it is the usual cause of pods wedged in CrashLoopBackOff

@@ -67,6 +67,11 @@
   # which also covers verifying it with ethtool rather than trusting the config.
   networking.interfaces.eno2.wakeOnLan.enable = true;
 
+  # Belt and braces for the above: the wired profile is now the declared
+  # lan-dhcp (modules/server.nix), so pin WoL on it too, in case NetworkManager
+  # would otherwise reset the NIC's setting when it brings the link up.
+  networking.networkmanager.ensureProfiles.profiles.lan-dhcp.ethernet.wake-on-lan = "magic";
+
   # No swap partition — zram absorbs spikes without writing to the SSD. Revisit
   # if you start running clusters big enough to actually need to page out.
   zramSwap.enable = true;
