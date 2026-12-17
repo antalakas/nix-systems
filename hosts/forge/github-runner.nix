@@ -13,10 +13,18 @@
 #
 #   sops secrets/forge.yaml   # add: github_runner_tessera: github_pat_...
 #
-# Isolation: with `user` left unset, each runner is a systemd DynamicUser —
-# no home, not in wheel or docker, cannot read /home/andreas. CI runs whatever
-# the checked-out commit says, so keep it that way: adding the runner to the
-# docker group would be handing root to every workflow file.
+# Isolation: the runners share a dedicated system user, github-runner — no
+# login, not in wheel or docker — and the module's systemd sandboxing still
+# applies (ProtectHome hides /home/andreas, ProtectSystem=strict makes the rest
+# read-only). CI runs whatever the checked-out commit says, so keep it that
+# way: adding the runner to the docker group would be handing root to every
+# workflow file.
+#
+# Not a DynamicUser, which is the module's default: with workDir set, systemd
+# puts a DynamicUser's directories under /var/{lib,cache}/private behind a
+# symlink, and the module's own bind mount of workDir then leaves the runner
+# unable to write there (setup-work-dirs: "ln: … Permission denied"). A fixed
+# user owns a plain directory created by tmpfiles below.
 #
 # Forge is powered off between sessions (docs/forge-install.md §11). Jobs
 # queued while it is down wait for a runner and are failed by GitHub after
@@ -28,6 +36,9 @@ let
   # One runner takes one job at a time. Three lets tessera's six jobs run
   # mostly in parallel; forge has the cores and RAM for it.
   count = 3;
+  indices = lib.range 1 count;
+
+  workDir = i: "/var/cache/github-runner-work/tessera-${toString i}";
 
   runner = i: {
     enable = true;
@@ -43,10 +54,10 @@ let
     # checkouts, pixi envs and cargo target dirs could fill it. The module
     # empties this directory whenever the service starts, so it is scratch
     # space, not a cache that survives forge's power-offs.
-    workDir = "/var/cache/github-runner/tessera-${toString i}";
+    workDir = workDir i;
+    user = "github-runner";
+    group = "github-runner";
     serviceOverrides = {
-      # systemd creates it and chowns it to the runner's dynamic user.
-      CacheDirectory = [ "github-runner/tessera-${toString i}" ];
       # Worst case for all three is 48G of forge's 96G, so a runaway job is
       # OOM-killed inside its own unit instead of taking kind or the sandbox.
       MemoryMax = "16G";
@@ -76,7 +87,16 @@ in
   # user, so the default 0400 root:root is right.
   sops.secrets.github_runner_tessera = { };
 
+  users.users.github-runner = {
+    isSystemUser = true;
+    group = "github-runner";
+  };
+  users.groups.github-runner = { };
+
+  systemd.tmpfiles.rules =
+    map (i: "d ${workDir i} 0750 github-runner github-runner -") indices;
+
   services.github-runners = lib.listToAttrs (map
     (i: lib.nameValuePair "tessera-${toString i}" (runner i))
-    (lib.range 1 count));
+    indices);
 }
