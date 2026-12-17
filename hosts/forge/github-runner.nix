@@ -33,9 +33,9 @@
 { config, lib, pkgs, ... }:
 
 let
-  # One runner takes one job at a time. Three lets tessera's six jobs run
-  # mostly in parallel; forge has the cores and RAM for it.
-  count = 3;
+  # One runner takes one job at a time. Six matches tessera's six CI jobs, so
+  # a push runs them all at once, as GitHub's hosted runners did.
+  count = 6;
   indices = lib.range 1 count;
 
   workDir = i: "/var/cache/github-runner-work/tessera-${toString i}";
@@ -50,7 +50,7 @@ let
     # a wiped state directory, instead of failing to start.
     replace = true;
     # On disk, not the module's default of /run: that is RAM-backed, capped at
-    # 25% of memory and shared with every system service, and three runners'
+    # 25% of memory and shared with every system service, and six runners'
     # checkouts, pixi envs and cargo target dirs could fill it. The module
     # empties this directory whenever the service starts, so it is scratch
     # space, not a cache that survives forge's power-offs.
@@ -58,9 +58,10 @@ let
     user = "github-runner";
     group = "github-runner";
     serviceOverrides = {
-      # Worst case for all three is 48G of forge's 96G, so a runaway job is
+      # Worst case for all six is 60G of forge's 96G, so a runaway job is
       # OOM-killed inside its own unit instead of taking kind or the sandbox.
-      MemoryMax = "16G";
+      # Still above the 8G that GitHub's hosted runners gave these jobs.
+      MemoryMax = "10G";
       # A small share while anything else on forge wants CPU (default weight
       # is 100), but all 24 cores when the box is otherwise idle.
       CPUWeight = 20;
