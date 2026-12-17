@@ -38,6 +38,22 @@ let
     # Take over a registration of the same name left behind by a reinstall or
     # a wiped state directory, instead of failing to start.
     replace = true;
+    # On disk, not the module's default of /run: that is RAM-backed, capped at
+    # 25% of memory and shared with every system service, and three runners'
+    # checkouts, pixi envs and cargo target dirs could fill it. The module
+    # empties this directory whenever the service starts, so it is scratch
+    # space, not a cache that survives forge's power-offs.
+    workDir = "/var/cache/github-runner/tessera-${toString i}";
+    serviceOverrides = {
+      # systemd creates it and chowns it to the runner's dynamic user.
+      CacheDirectory = [ "github-runner/tessera-${toString i}" ];
+      # Worst case for all three is 48G of forge's 96G, so a runaway job is
+      # OOM-killed inside its own unit instead of taking kind or the sandbox.
+      MemoryMax = "16G";
+      # A small share while anything else on forge wants CPU (default weight
+      # is 100), but all 24 cores when the box is otherwise idle.
+      CPUWeight = 20;
+    };
     # The actions/setup-* steps download generic-Linux binaries (Node, Python,
     # the Rust toolchain); nix-ld (modules/common.nix) is what lets them run.
     # These are the tools those binaries and build scripts expect on PATH:
