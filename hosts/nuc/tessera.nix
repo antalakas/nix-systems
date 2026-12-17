@@ -68,16 +68,14 @@ in {
     serviceConfig = {
       User = "tessera"; WorkingDirectory = repo; EnvironmentFile = envFile;
       ExecStartPre = "${pkgs.bash}/bin/bash -c 'until docker compose -f docker-compose.dev.yml -f docker-compose.nuc.yml exec -T db pg_isready -U tessera; do sleep 1; done'";
-      ExecStart = "${pkgs.pixi}/bin/pixi run python -m uvicorn tessera.api.main:app --host 127.0.0.1 --port 8000 --timeout-graceful-shutdown 10";
-      Restart = "on-failure"; RestartSec = 5;
-    };
-  };
-  systemd.services.tessera-web = {
-    after = [ "network.target" ]; wantedBy = [ "multi-user.target" ]; inherit path;
-    environment.NODE_ENV = "production";
-    serviceConfig = {
-      User = "tessera"; WorkingDirectory = "${repo}/apps/web";
-      ExecStart = "${pkgs.nodejs_22}/bin/npm start";   # port 3001 from package.json
+      # One process serves both the API (:8000) and the prebuilt pages from
+      # apps/web/out (:3001), which replaced the separate tessera-web unit.
+      # The pages are not built here: run `pixi run web-build` in the checkout
+      # before the rebuild that restarts this, or only the API comes up and
+      # Caddy's :3001 route returns 502. No --host: the old line bound
+      # 127.0.0.1, which is meant to be serve's default (it also defaults to a
+      # 10s graceful shutdown); the firewall admits only 22 either way.
+      ExecStart = "${pkgs.pixi}/bin/pixi run python -m tessera.api.serve";
       Restart = "on-failure"; RestartSec = 5;
     };
   };
