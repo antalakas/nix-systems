@@ -44,6 +44,7 @@ in
   networking.extraHosts = ''
     172.21.255.200 app.tiledb.example.com documentation.tiledb.example.com api.tiledb.example.com jupyterhub.tiledb.example.com oauth2.tiledb.example.com
     172.20.255.200 tile-ai.local
+    10.25.90.144 app.demo.tile.ai api.demo.tile.ai
   '';
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
 
