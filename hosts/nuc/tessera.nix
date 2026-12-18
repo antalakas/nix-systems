@@ -26,6 +26,15 @@ in {
   };
   users.groups.tessera = {};
 
+  # Where the single-file tessera binary lives (bin/, copied in by hand from
+  # the Binary workflow's artifact: it is state, like the checkout) and where
+  # it unpacks its embedded Python (pyapp/, via XDG_DATA_HOME — one folder
+  # per build, so old ones can be deleted after an upgrade).
+  systemd.tmpfiles.rules = [
+    "d ${home}/bin   0755 tessera tessera -"
+    "d ${home}/pyapp 0755 tessera tessera -"
+  ];
+
   sops.secrets.tessera_env       = { owner = "tessera"; mode = "0400"; };
   sops.secrets.cloudflared_creds = { mode = "0400"; };
 
