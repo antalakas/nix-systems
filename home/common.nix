@@ -69,6 +69,10 @@
     # Node.js (npm, npx)
     nodejs_22
 
+    # Google's Colab CLI (`colab`): Colab runtimes from the terminal, and from
+    # agents. Not in nixpkgs, so built here — see the package for bumping.
+    (callPackage ../pkgs/google-colab-cli/package.nix { })
+
     # HP 48-style RPN calculator (the rpn48 flake input)
     inputs.rpn48.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
