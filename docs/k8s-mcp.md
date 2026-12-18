@@ -39,16 +39,31 @@ Checked end to end on 2026-10-08 against a kind cluster: logs and events in
    The built-in `view` role reads pods, logs, events and deployments, never
    Secrets.
 
-2. **Laptop**, in `hosts/nixos/home.nix`:
+2. **Laptop**, in `hosts/nixos/home.nix`: one entry under `targets` per
+   cluster, and which one `k8s-mcp up` serves by default:
 
    ```nix
    my.k8sMcp = {
      enable = true;
-     impersonate = "system:serviceaccount:tileai:claude-view";
-     # context = "...";          # default: kubectl's current context at `up`
-     # awsVaultProfile = "...";  # see "Where the AWS session comes from"
+     default = "dev";
+     targets.dev = {
+       context = "tiledb-dev-eks";  # null: kubectl's current context at `up`
+       impersonate = "system:serviceaccount:tileai:claude-view";
+       # awsVaultProfile = "...";   # see "Where the AWS session comes from"
+     };
+     targets.qai = {                # same options, another cluster
+       context = "qai";
+       namespace = "tile";          # QA's namespace, not tileai
+       impersonate = "system:serviceaccount:tile:claude-view";
+     };
    };
    ```
+
+   A target's context must already be in `~/.kube/config`; for `qai`:
+   `aws eks update-kubeconfig --name tileai-qa-eks --alias qai --region us-east-1`.
+   Its view account (step 1) has to exist on that cluster too, in its own
+   namespace: on qai that is `tile` (created 2026-12-02, checked with
+   `auth can-i --as`: pods and logs yes, secrets and delete no).
 
 3. **Sandbox on forge**, once per profile. It lands in the profile's
    `.claude.json`, which the sandbox mounts, so it survives restarts:
@@ -80,19 +95,22 @@ server one:
 On the laptop:
 
 ```sh
-k8s-mcp up       # from the MFA shell, or prompts via awsVaultProfile; then server + tunnel
-k8s-mcp status   # what runs, which context and identity, when AWS expires
-k8s-mcp logs     # server log
+k8s-mcp targets      # the configured clusters, and the default
+k8s-mcp up [target]  # from the MFA shell, or prompts via awsVaultProfile; then server + tunnel
+k8s-mcp status       # what runs, which target, context and identity, when AWS expires
+k8s-mcp logs         # server log
 k8s-mcp down
 ```
 
-`up` again restarts both, which is how an expired session is renewed.
+`up` again restarts both, which is how an expired session is renewed and how
+you switch target: one cluster is served at a time, on the same port, so the
+sandbox's `k8s` entry needs no change.
 
 ## Limits
 
 - **Laptop asleep or tunnel dropped:** the sandbox's k8s tools fail until
   `k8s-mcp up`.
-- **Session length:** `awsSessionDuration` asks for 8h; an assumed role may cap
+- **Session length:** `awsSessionDuration` asks for 8h by default; an assumed role may cap
   it at 1h.
 - **Every sandbox on forge sees the port**, whatever its profile: they all share
   forge's network. The view-only identity is what makes that acceptable, so set

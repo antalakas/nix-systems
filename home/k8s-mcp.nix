@@ -3,7 +3,7 @@
 # The cluster credentials never leave this machine: the sandbox only gets an
 # HTTP endpoint on forge's loopback. Setup and limits: docs/k8s-mcp.md.
 #
-# Run by hand (`k8s-mcp up`), not as a service, because the AWS session behind
+# Run by hand (`k8s-mcp up [target]`), not as a service, because the AWS session behind
 # the kubeconfig needs an MFA prompt at the keyboard.
 
 { config, pkgs, lib, ... }:
@@ -62,29 +62,60 @@ let
           [[ "$(ps -p "$(cat "$state/$name.pid")" -o comm= 2>/dev/null || true)" == "$comm" ]]
       }
 
+      # One function per target sets what `up` needs; the target's name is
+      # checked against these, never interpolated anywhere else.
+      ${lib.concatStrings (lib.mapAttrsToList (name: t: ''
+        target_${name}() {
+          context=${if t.context == null then ''"$(kubectl config current-context)"'' else lib.escapeShellArg t.context}
+          namespace=${lib.escapeShellArg t.namespace}
+          impersonate=${lib.escapeShellArg (if t.impersonate == null then "" else t.impersonate)}
+          aws_profile=${lib.escapeShellArg (if t.awsVaultProfile == null then "" else t.awsVaultProfile)}
+          ykman_credential=${lib.escapeShellArg (if t.ykmanOathCredential == null then "" else t.ykmanOathCredential)}
+          aws_duration=${lib.escapeShellArg t.awsSessionDuration}
+        }
+      '') cfg.targets)}
+
+      targets() {
+        ${lib.concatStrings (lib.mapAttrsToList (name: t: ''
+          echo ${lib.escapeShellArg "${name}${lib.optionalString (name == cfg.default) " (default)"}: ${if t.context == null then "current context" else t.context}, ${t.namespace}, as ${if t.impersonate == null then "your own login" else t.impersonate}"}
+        '') cfg.targets)}
+      }
+
       up() {
+        local target="''${1:-${cfg.default}}"
+        case "$target" in
+          ${lib.concatStringsSep "|" (lib.attrNames cfg.targets)}) "target_$target" ;;
+          *) echo "k8s-mcp: no target '$target'; known:" >&2; targets >&2; exit 2 ;;
+        esac
+
         stop tunnel ssh
         stop server kubernetes-mcp-
-        rm -f "$state/expires"
+        rm -f "$state/expires" "$state/target"
 
-        local context
-        context=${if cfg.context == null then ''"$(kubectl config current-context)"'' else lib.escapeShellArg cfg.context}
         kubectl config view --minify --flatten --context="$context" > "$kubeconfig"
-        NS=${lib.escapeShellArg cfg.namespace} yq -i '.contexts[0].context.namespace = strenv(NS)' "$kubeconfig"
-        ${lib.optionalString (cfg.impersonate != null) ''
-          AS=${lib.escapeShellArg cfg.impersonate} yq -i '.users[0].user.as = strenv(AS)' "$kubeconfig"
-        ''}
+        NS="$namespace" yq -i '.contexts[0].context.namespace = strenv(NS)' "$kubeconfig"
+        if [[ -n "$impersonate" ]]; then
+          AS="$impersonate" yq -i '.users[0].user.as = strenv(AS)' "$kubeconfig"
+        fi
 
         (
-          ${lib.optionalString (cfg.awsVaultProfile != null) ''
-            ${lib.optionalString (cfg.ykmanOathCredential != null) ''
-              export YKMAN_OATH_CREDENTIAL_NAME=${lib.escapeShellArg cfg.ykmanOathCredential}
-            ''}
-            creds="$(aws-vault export --format=env --duration=${lib.escapeShellArg cfg.awsSessionDuration} ${lib.escapeShellArg cfg.awsVaultProfile})"
+          # Already in an aws-vault subshell: reuse it when it is the target's
+          # profile (aws-vault refuses to nest), refuse when it is another.
+          if [[ -n "$aws_profile" && -n "''${AWS_VAULT:-}" ]]; then
+            if [[ "$AWS_VAULT" != "$aws_profile" ]]; then
+              echo "k8s-mcp: in an aws-vault subshell for '$AWS_VAULT', but $target needs '$aws_profile'; exit it first" >&2
+              exit 1
+            fi
+            echo "k8s-mcp: using this shell's aws-vault session ($AWS_VAULT)"
+          elif [[ -n "$aws_profile" ]]; then
+            if [[ -n "$ykman_credential" ]]; then
+              export YKMAN_OATH_CREDENTIAL_NAME="$ykman_credential"
+            fi
+            creds="$(aws-vault export --format=env --duration="$aws_duration" "$aws_profile")"
             while IFS= read -r line; do
               [[ -n "$line" ]] && export "''${line?}"
             done <<< "$creds"
-          ''}
+          fi
           # aws-vault sets this in both cases: its own `export`, or the
           # `aws-vault exec` shell the session was inherited from.
           if [[ -n "''${AWS_CREDENTIAL_EXPIRATION:-}" ]]; then
@@ -102,6 +133,7 @@ let
             --log-file "$state/server.log" < /dev/null > /dev/null 2>&1 &
           echo $! > "$state/server.pid"
         )
+        echo "$target" > "$state/target"
 
         for _ in $(seq 40); do
           curl -s -o /dev/null "http://127.0.0.1:$port/mcp" && break
@@ -132,6 +164,7 @@ let
         ${lib.optionalString (cfg.forwardTo != null) ''
           if running tunnel ssh; then echo "tunnel: running"; else echo "tunnel: stopped"; fi
         ''}
+        [[ -f "$state/target" ]] && echo "target: $(cat "$state/target")"
         if [[ -f "$kubeconfig" ]]; then
           yq '"context: " + .contexts[0].name + ", namespace: " + .contexts[0].context.namespace + ", acting as: " + (.users[0].user.as // "your own login")' "$kubeconfig"
         fi
@@ -140,11 +173,12 @@ let
       }
 
       case "''${1:-}" in
-        up) up ;;
+        up) up "''${2:-}" ;;
+        targets) targets ;;
         down) stop tunnel ssh; stop server kubernetes-mcp- ;;
         status) status ;;
         logs) tail -f "$state/server.log" ;;
-        *) echo "usage: k8s-mcp up|down|status|logs" >&2; exit 2 ;;
+        *) echo "usage: k8s-mcp up [target]|down|status|logs|targets" >&2; exit 2 ;;
       esac
     '';
   };
@@ -153,58 +187,73 @@ in
   options.my.k8sMcp = {
     enable = lib.mkEnableOption "a read-only Kubernetes MCP server, tunnelled to forge";
 
-    context = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      description = "kubeconfig context to serve. null takes the current context at `k8s-mcp up`.";
+    targets = lib.mkOption {
+      description = ''
+        Clusters the server can serve, one at a time: `k8s-mcp up <name>`.
+        Names must be shell identifiers.
+      '';
+      type = lib.types.attrsOf (lib.types.submodule {
+        options = {
+          context = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = "kubeconfig context to serve. null takes the current context at `k8s-mcp up`.";
+          };
+
+          namespace = lib.mkOption {
+            type = lib.types.str;
+            default = "tileai";
+            description = ''
+              Default namespace in the served kubeconfig. A default, not a limit:
+              only `impersonate` and the cluster role behind it keep the server out
+              of other namespaces.
+            '';
+          };
+
+          impersonate = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            example = "system:serviceaccount:tileai:claude-view";
+            description = ''
+              Identity the server acts as, through Kubernetes impersonation. Your own
+              login needs the `impersonate` permission. null serves everything your
+              login can read, secrets excepted.
+            '';
+          };
+
+          awsVaultProfile = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = ''
+              aws-vault profile whose session the server runs with, prompting for
+              MFA at `k8s-mcp up`. null: the server inherits the AWS session of the
+              shell `k8s-mcp up` runs in, so run it where `kubectl get pods` already
+              works, such as an `aws-vault exec` shell.
+            '';
+          };
+
+          ykmanOathCredential = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            example = "AWS-Primary";
+            description = ''
+              YubiKey OATH account aws-vault's ykman prompt reads the MFA code from.
+              null: aws-vault looks for one named after the full mfa_serial ARN.
+            '';
+          };
+
+          awsSessionDuration = lib.mkOption {
+            type = lib.types.str;
+            default = "8h";
+            description = "Requested AWS session length. An assumed role may cap it lower, often at 1h.";
+          };
+        };
+      });
     };
 
-    namespace = lib.mkOption {
+    default = lib.mkOption {
       type = lib.types.str;
-      default = "tileai";
-      description = ''
-        Default namespace in the served kubeconfig. A default, not a limit:
-        only `impersonate` and the cluster role behind it keep the server out
-        of other namespaces.
-      '';
-    };
-
-    impersonate = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "system:serviceaccount:tileai:claude-view";
-      description = ''
-        Identity the server acts as, through Kubernetes impersonation. Your own
-        login needs the `impersonate` permission. null serves everything your
-        login can read, secrets excepted.
-      '';
-    };
-
-    awsVaultProfile = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      description = ''
-        aws-vault profile whose session the server runs with, prompting for
-        MFA at `k8s-mcp up`. null: the server inherits the AWS session of the
-        shell `k8s-mcp up` runs in, so run it where `kubectl get pods` already
-        works, such as an `aws-vault exec` shell.
-      '';
-    };
-
-    ykmanOathCredential = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "AWS-Primary";
-      description = ''
-        YubiKey OATH account aws-vault's ykman prompt reads the MFA code from.
-        null: aws-vault looks for one named after the full mfa_serial ARN.
-      '';
-    };
-
-    awsSessionDuration = lib.mkOption {
-      type = lib.types.str;
-      default = "8h";
-      description = "Requested AWS session length. An assumed role may cap it lower, often at 1h.";
+      description = "Target `k8s-mcp up` serves when given none.";
     };
 
     toolsets = lib.mkOption {
@@ -230,6 +279,16 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = builtins.hasAttr cfg.default cfg.targets;
+        message = "my.k8sMcp.default (${cfg.default}) is not one of my.k8sMcp.targets.";
+      }
+      {
+        assertion = lib.all (n: builtins.match "[A-Za-z_][A-Za-z0-9_]*" n != null) (lib.attrNames cfg.targets);
+        message = "my.k8sMcp.targets names must be shell identifiers.";
+      }
+    ];
     home.packages = [ k8s-mcp ];
   };
 }

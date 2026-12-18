@@ -9,16 +9,29 @@
   # timer; the OAuth login it needs is a one-off by hand (docs/google-calendar.md).
   imports = [ ../../home/common.nix ../../home/alacritty.nix ../../home/calendar.nix ../../home/k8s-mcp.nix ../../home/pi.nix ];
 
-  # The cluster this laptop can reach, offered read-only to the forge sandbox
-  # (docs/k8s-mcp.md). Set `impersonate` once the view account exists.
+  # Clusters this laptop can reach, offered read-only to the forge sandbox one
+  # at a time: `k8s-mcp up [dev|qai]` (docs/k8s-mcp.md).
   my.k8sMcp = {
     enable = true;
-    context = "tiledb-dev-eks";
-    namespace = "tileai";
-    impersonate = "system:serviceaccount:tileai:claude-view";
-    awsVaultProfile = "dev-admin";
-    awsSessionDuration = "12h";
-    ykmanOathCredential = "AWS-Primary";
+    default = "dev";
+    targets = let
+      common = {
+        namespace = "tileai";
+        impersonate = "system:serviceaccount:tileai:claude-view";
+        awsVaultProfile = "dev-admin";
+        awsSessionDuration = "12h";
+        ykmanOathCredential = "AWS-Primary";
+      };
+    in {
+      dev = common // { context = "tiledb-dev-eks"; };
+      # From `aws eks update-kubeconfig --name tileai-qa-eks --alias qai --region us-east-1`.
+      # QA runs in `tile`, not `tileai`.
+      qai = common // {
+        context = "qai";
+        namespace = "tile";
+        impersonate = "system:serviceaccount:tile:claude-view";
+      };
+    };
   };
 
   # This should match your NixOS version
