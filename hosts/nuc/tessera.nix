@@ -74,33 +74,35 @@ in {
     };
   };
 
-  # ── Tessera units: translation of units/*.service + override.conf ──
+  # ── Tessera: one unit running the single-file binary ──
+  # `tessera serve` runs the API (:8000), the prebuilt pages (:3001) and the
+  # MCP servers in one process tree, replacing the pixi-run API and the
+  # separate tessera-mcp launcher. The binary is copied in by hand to
+  # ${home}/bin (see the tmpfiles rules above); the checkout stays the working
+  # directory, so .env, outputs/, data/ and installed tesserae are where they
+  # were, and the compose files for the Postgres wait are still at hand.
   systemd.services.tessera-api = {
     after = [ "network.target" "docker.service" ]; requires = [ "docker.service" ];
     wantedBy = [ "multi-user.target" ]; inherit path;
-    environment.PYTHONPATH = "${repo}/src";
+    # No PYTHONPATH: pointing it at the checkout's src/ would make the
+    # embedded Python import tessera from there instead of from the binary.
+    environment = {
+      # Without it the binary looks in ./installed_tesserae, and every
+      # installed tessera would seem to have vanished.
+      TESSERA_INSTALLED_TESSERAE_DIR = "${repo}/src/tessera/installed_tesserae";
+      # Where the binary unpacks its Python, outside the tessera user's $HOME.
+      XDG_DATA_HOME = "${home}/pyapp";
+      XDG_CACHE_HOME = "${home}/pyapp/cache";
+    };
     serviceConfig = {
       User = "tessera"; WorkingDirectory = repo; EnvironmentFile = envFile;
       ExecStartPre = "${pkgs.bash}/bin/bash -c 'until docker compose -f docker-compose.dev.yml -f docker-compose.nuc.yml exec -T db pg_isready -U tessera; do sleep 1; done'";
-      # One process serves both the API (:8000) and the prebuilt pages from
-      # apps/web/out (:3001), which replaced the separate tessera-web unit.
-      # The pages are not built here: run `pixi run web-build` in the checkout
-      # before the rebuild that restarts this, or only the API comes up and
-      # Caddy's :3001 route returns 502. No --host: the old line bound
-      # 127.0.0.1, which is meant to be serve's default (it also defaults to a
-      # 10s graceful shutdown); the firewall admits only 22 either way.
-      ExecStart = "${pkgs.pixi}/bin/pixi run python -m tessera.api.serve";
+      # Ports come from TESSERA_API_PORT / TESSERA_WEB_PORT (default 8000 and
+      # 3001), so Caddy is unchanged. MCP is on unless .env sets
+      # TESSERA_SERVE_MCP=0.
+      ExecStart = "${home}/bin/tessera serve --migrate";
+      TimeoutStopSec = 30;
       Restart = "on-failure"; RestartSec = 5;
-    };
-  };
-  systemd.services.tessera-mcp = {
-    after = [ "network.target" ]; wantedBy = [ "multi-user.target" ]; inherit path;
-    environment.PYTHONPATH = "${repo}/src";
-    serviceConfig = {
-      Type = "oneshot"; RemainAfterExit = true; KillMode = "process";  # launcher forks 16 children
-      User = "tessera"; WorkingDirectory = repo; EnvironmentFile = envFile;
-      ExecStart = "${pkgs.pixi}/bin/pixi run mcp-start";
-      ExecStop  = "${pkgs.pixi}/bin/pixi run mcp-stop";
     };
   };
 }
