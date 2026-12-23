@@ -80,7 +80,6 @@ in
 
   nixpkgs.overlays = [
     (final: prev: {
-      oda-file-converter = final.callPackage ../../pkgs/oda-file-converter/package.nix { };
       # TEMP workaround for nixpkgs#545286: since CMake 4.3.4 the CUDA backend
       # configure step needs nvcc's root in CUDAToolkit_ROOT. Mirrors the fix
       # in nixpkgs#545542 — drop this once that PR reaches nixos-unstable.
@@ -160,9 +159,6 @@ in
     XCURSOR_SIZE = "24";
   };
 
-
-  # The oda-file-converter package references an absolute path to its .deb
-  nix.settings.pure-eval = false;
 
   hardware.bluetooth.enable = true;
   hardware.bluetooth.powerOnBoot = true;

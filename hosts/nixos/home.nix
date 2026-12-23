@@ -67,7 +67,6 @@
     zoom-us            # Zoom video conferencing
     teams-for-linux    # Microsoft Teams (community Electron wrapper)
     klavaro            # Touch typing tutor
-    oda-file-converter # Convert between .dwg and .dxf formats
     libredwg           # Free implementation of the DWG file format
     
     # Wallpaper
