@@ -55,6 +55,7 @@ in
   # Enable networking
   networking.networkmanager.enable = true;
 
+
   # systemd-resolved instead of one shared /etc/resolv.conf. With tiledb-wg and
   # Tailscale both up, each wanted to own that file; resolved keeps a DNS server
   # per interface and routes queries by domain, so MagicDNS answers *.ts.net on
