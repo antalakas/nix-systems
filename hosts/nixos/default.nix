@@ -20,7 +20,6 @@ in
       ./llama-cpp.nix
       ../../modules/common.nix
       ../../modules/juhradial.nix
-      /mnt/endeavouros/home/andreas/workspace/andreas/tessera/nix/langfuse.nix
     ]
     ++ (if builtins.pathExists ../../wireguard-secrets.nix
         then [ ../../wireguard-secrets.nix ]
@@ -161,8 +160,8 @@ in
     XCURSOR_SIZE = "24";
   };
 
-  # Required by the out-of-tree langfuse.nix import above; this host is the
-  # reason every rebuild here needs --impure.
+
+  # The oda-file-converter package references an absolute path to its .deb
   nix.settings.pure-eval = false;
 
   hardware.bluetooth.enable = true;
